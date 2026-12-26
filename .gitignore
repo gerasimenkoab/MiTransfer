@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.exe
+*.zip
+*.spec
+build/
+dist/
+platform-tools/
+.venv/
+*.json
+!Xiaomi/manifest.json
+*.tmp

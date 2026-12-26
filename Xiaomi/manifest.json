@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"Xiaomi → JSON","version":"1.0","permissions":["activeTab","scripting"],"action":{"default_title":"Сохранить заметки Xiaomi"},"background":{"service_worker":"start.js"}}

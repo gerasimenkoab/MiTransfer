@@ -1,7 +1,13 @@
-MiTransfer 0.1.1 • Xiaomi Mi 10 → Galaxy S25
+﻿MiTransfer 0.1.2 • Xiaomi Mi 10 → Galaxy S25
 
 Extract the entire ZIP into its own folder. Keep your original notes.
 This preview has not been tested with your cloud account or a physical S25.
+
+Choose English at the top right of the extension popup and the desktop app.
+Both default to Russian and save your preferences independently. Change the
+desktop language before or after a transfer. Note contents stay unchanged.
+When upgrading, replace the previous unpacked extension with the new Xiaomi
+folder and refresh the Notes tab.
 
 1. Export a backup
 
@@ -12,7 +18,8 @@ your phone. Private, deleted and unsynced notes may be missing.
 Open chrome://extensions or edge://extensions. Turn on Developer mode,
 select Load unpacked and choose the Xiaomi folder from the extracted ZIP.
 Return to the Notes tab. Open the extensions menu and select “Xiaomi → JSON”.
-If the site opens in a new tab, sign in there, open Notes and run it again.
+Choose English and click “Export JSON”. If you see “Open Xiaomi Cloud” instead,
+click it, sign in, open Notes and use the extension there to export.
 Keep the tab open until the Xiaomi-….json file downloads.
 
 The extension reads the list and full note contents from the Xiaomi site.
@@ -43,18 +50,16 @@ select All notes and record the current count. Keep the screen on and unlocked.
 
 3. Transfer notes
 
-Start MiTransfer.exe. Select “1. Открыть JSON” (Open JSON). Verify the count
+Start MiTransfer.exe. Select “1. Open JSON”. Verify the count
 and preview several long notes from beginning to end. Titles appear at the
 start of the text. Dates remain in the backup. Folders and rich formatting
 are not recreated. Supported checkboxes appear as [x] or [ ].
 
-If literal HTML examples change in the preview, select “Открыть JSON без
-обработки разметки” (Open JSON without markup processing) and reopen the file.
+If literal HTML examples change in the preview, select “Open JSON without markup processing” and reopen the file.
 This preserves tags for the whole file. The progress log still applies.
 Previously sent notes will not be updated.
 
-Select a short, non-sensitive note. Click “2. Проба одной заметки” (Test one
-note). Answer Да for Yes or Нет for No. Confirm the All notes screen first.
+Select a short, non-sensitive note. Click “2. Test one note”. Confirm the All notes screen first.
 If asked whether the phone offers a choice between a new and an existing
 note, answer Yes only if that choice is visible. Answer No if the editor
 is already open. The app looks for a Russian or English New note button.
@@ -64,8 +69,8 @@ Confirm the new note contains the right text before the app presses Back.
 Then verify it was saved exactly once and is editable. Return to All notes
 before confirming the result. You can repeat the test with a longer note.
 
-Select “3. Перенести остальные” (Transfer remaining notes). Watch the first
-few transfers without interacting with the phone. “Стоп” (Stop) takes effect
+Select “3. Transfer remaining notes”. Watch the first
+few transfers without interacting with the phone. “Stop” takes effect
 after the current operation. If the app cannot identify a screen, stop and
 record the error and button labels. Redact note previews before sharing errors.
 
@@ -77,9 +82,8 @@ MiTransfer does not read the Samsung database or detect existing duplicates.
 
 Keep MiTransfer-progress.json beside your export. It tracks IDs and skips
 processed notes even if their contents change. If a note shows ?, search
-for it on the phone. If it is present, click “Отметить спорную запись как
-сохранённую” (Mark as saved). If absent, click “Разрешить повтор спорной
-записи” (Allow retry). After restarting, test one remaining note again.
+for it on the phone. If it is present, click “Mark uncertain note as saved”.
+If absent, click “Allow retry for uncertain note”. After restarting, test one remaining note again.
 
 When finished, turn off USB debugging and revoke USB debugging authorizations
 in Developer options on the Galaxy.

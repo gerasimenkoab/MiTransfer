@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="UTF-8">
+<title>Xiaomi → JSON</title>
+<style>
+body{width:304px;margin:0;padding:20px;font:14px/1.5 "Segoe UI",sans-serif;color:#153651;background:#f0f5f8}
+header{display:flex;align-items:center;justify-content:space-between;font-size:18px}
+select,button{padding:8px;border:1px solid #90abbe;border-radius:6px;background:white;color:inherit;font:inherit;font-size:14px}
+button{width:100%;background:#125880;color:white;font-weight:600;cursor:pointer}
+button:disabled{opacity:.55}
+</style>
+<header><strong>Xiaomi → JSON</strong>
+<select id="lang" aria-label="Язык / Language" disabled><option value="ru">Русский</option><option value="en">English</option></select></header>
+<p id="info" role="status"></p>
+<button id="run" disabled></button>
+<script src="popup.js"></script>
+</html>

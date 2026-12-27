@@ -1,11 +1,98 @@
-﻿import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+import tkinter as tk
+from tkinter import ttk, filedialog
 import json, os, re, sys, subprocess, shutil, time, shlex, threading, queue
 from html import unescape
 from pathlib import Path
 import xml.etree.ElementTree as ET
 PKG='com.samsung.android.app.notes'
 HOME=Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent
+
+VERSION = '0.1.2'
+LANG_FILE = Path(os.getenv('LOCALAPPDATA') or Path.home()) / 'MiTransfer' / 'language.txt'
+LANGUAGES = {'ru': 'Русский', 'en': 'English'}
+LANG = 'ru'
+MESSAGES = {
+    'json_error': ('Не удалось прочитать JSON. Проверьте файл выгрузки и журнал.', 'Could not read JSON. Check the export file and progress log.'),
+    'timeout': ('Телефон не ответил вовремя. Проверьте подключение USB.', 'The phone did not respond in time. Check the USB connection.'),
+    'incomplete': ('Копия неполная. Повторите выгрузку из Xiaomi Cloud.', 'Incomplete backup. Export again from Xiaomi Cloud.'),
+    'bad_record': ('Запись № %s: ожидался объект JSON, получено %s. Первые символы: %s.', 'Note #%s: expected a JSON object, got %s. Preview: %s.'),
+    'missing': ('Запись № %s: отсутствуют поля %s. Первые символы: %s.', 'Note #%s: missing fields %s. Preview: %s.'),
+    'bad_text': ('Запись № %s: поля title и content должны быть текстом. Первые символы: %s.', 'Note #%s: title and content must be strings. Preview: %s.'),
+    'blank': ('текст пустой или состоит из пробелов', 'empty or whitespace-only text'),
+    'null': ('содержит нулевой символ', 'contains a null character'),
+    'large': ('размер %s байт превышает лимит 120000 байт', 'size of %s bytes exceeds the 120000-byte limit'),
+    'invalid': ('Запись № %s: %s. Первые символы: %s', 'Note #%s: %s. Preview: %s'),
+    'duplicate': ('Запись № %s: повтор идентификатора. Первые символы: %s', 'Note #%s: duplicate ID. Preview: %s'),
+    'no_notes': ('Нет записей', 'No notes found'),
+    'adb_path': ('Поместите папку platform-tools с adb.exe рядом с программой.', 'Place the platform-tools folder containing adb.exe next to the app.'),
+    'adb_error': ('Ошибка ADB. Проверьте подключение, разрешение отладки и наличие только одного телефона.', 'ADB failed. Check USB debugging authorization and connect only one phone.'),
+    'foreground': ('На переднем плане должно быть приложение Samsung Notes. Проверьте экран телефона.', 'Bring Samsung Notes to the foreground on the phone.'),
+    'choice_error': ('Не найдена единственная кнопка создания новой заметки. Проверьте телефон.', 'Could not identify a single New note button. Check your phone.'),
+    'share_error': ('Samsung Notes не подтвердил открытие текста.', 'Samsung Notes did not confirm opening the text.'),
+    'title': ('Перенос заметок', 'Transfer notes'),
+    'heading': ('Перенос в Samsung Notes', 'Transfer to Samsung Notes'),
+    'intro': ('Откройте JSON из Xiaomi Cloud. Проверьте количество и текст. Подключите только Samsung и откройте список всех заметок.', 'Open your Xiaomi Cloud JSON file and check the count and text. Connect only your Samsung phone and open All notes.'),
+    'open': ('1. Открыть JSON', '1. Open JSON'),
+    'trial': ('2. Проба одной заметки', '2. Test one note'),
+    'batch': ('3. Перенести остальные', '3. Transfer remaining notes'),
+    'stop': ('Стоп', 'Stop'),
+    'raw_open': ('Открыть JSON без обработки разметки', 'Open JSON without markup processing'),
+    'no_file': ('Файл не выбран', 'No file selected'),
+    'saved': ('Отметить спорную запись как сохранённую', 'Mark uncertain note as saved'),
+    'retry': ('Разрешить повтор спорной записи', 'Allow retry for uncertain note'),
+    'legend': ('✓ подтверждено вами      → отправлено      ? проверьте на телефоне\nПеред массовым запуском убедитесь, что пробная заметка сохранилась.', '✓ confirmed by you      → sent      ? check on phone\nVerify that the test note was saved before starting the batch.'),
+    'bad_log': ('Повреждён журнал', 'Damaged progress log'),
+    'raw': ('Исходный текст', 'Original text'),
+    'parsed': ('Обработка разметки', 'Markup processing'),
+    'file': ('Файл', 'File'),
+    'summary': ('Обработано %s из %s. Журнал рядом с JSON.', 'Processed %s of %s. The log is next to the JSON file.'),
+    'check': ('Сверка', 'Verification'),
+    'number': ('Запись № %s. ', 'Note #%s. '),
+    'saved_confirm': ('Она точно сохранена?', 'Are you sure it was saved?'),
+    'retry_confirm': ('Она отсутствует на телефоне? Повтор может создать дубль.', 'Is it missing from the phone? Retrying may create a duplicate.'),
+    'no_pending': ('Спорных записей нет.', 'No notes need verification.'),
+    'pending': ('Сначала проверьте спорную запись.', 'Verify the uncertain note first.'),
+    'empty': ('Очередь пуста. Проверьте результат на телефоне.', 'Queue empty. Check the result on your phone.'),
+    'test': ('Проба', 'Test'),
+    'first': ('Сначала перенесите одну запись.', 'Transfer one test note first.'),
+    'confirm': ('Передать записей — %s. Открыт список всех заметок? Телефон должен оставаться разблокированным.', 'Notes to send: %s. Is All notes open? Keep the phone unlocked.'),
+    'connect': ('Подключите Samsung.', 'Connect a Samsung phone.'),
+    'same': ('Вернитесь в тот же список на том же Samsung.', 'Return to the same list on the same Samsung phone.'),
+    'changed': ('Изменился экран или телефон.', 'The screen or phone changed.'),
+    'progress': ('Передача %s из %s', 'Sending %s of %s'),
+    'receive': ('Изменился экран приёма текста.', 'The receiving screen changed.'),
+    'chooser': ('На телефоне виден выбор между новой и существующей заметкой? Нажмите «Да» только если есть такой выбор. Если уже открыт редактор, нажмите «Нет».', 'Does the phone offer a choice between a new and an existing note? Select Yes only if you see that choice. If the editor is already open, select No.'),
+    'editor': ('Не удалось отличить редактор от списка. Проверьте сохранение вручную.', 'Could not distinguish the editor from the list. Verify the note manually.'),
+    'new_note': ('В редакторе появилась НОВАЯ заметка с правильным текстом? «Да» запустит сохранение кнопкой «Назад».', 'Does the editor show a NEW note with the right text? Yes will press Back to save.'),
+    'cancelled': ('Проба остановлена.', 'Test stopped.'),
+    'return': ('Нет возврата к списку. Проверьте последнюю заметку.', 'Did not return to the list. Check the last note.'),
+    'verify': ('Проверьте, что запись сохранилась ровно один раз. Вернитесь к списку. Всё верно?', 'Check that the note was saved exactly once and return to the list. Is everything correct?'),
+    'manual': ('Нужна ручная сверка.', 'Manual verification required.'),
+    'stopped': ('Остановлено.', 'Stopped.'),
+    'finished': ('Передача завершена. Сверьте результат в Samsung Notes.', 'Transfer complete. Check the result in Samsung Notes.'),
+    'warning': ('\nПроверьте запись со знаком ? перед повтором.', '\nCheck the note marked ? before retrying.'),
+    'screen': ('Проверка экрана', 'Screen check'),
+    'transfer': ('Перенос', 'Transfer'),
+    'yes': ('Да', 'Yes'),
+    'no': ('Нет', 'No'),
+    'pref': ('Не удалось сохранить выбор языка.', 'Could not save your language preference.'),
+    'ok': ('ОК', 'OK'),
+}
+
+
+def tr(key):
+    return MESSAGES[key][LANG == 'en']
+
+
+def read_language():
+    try:
+        lang = LANG_FILE.read_text(encoding='utf8').strip()
+        if lang in LANGUAGES:
+            return lang
+    except (OSError, UnicodeError):
+        pass
+    return 'ru'
+
 
 # Match only known tags. Unknown angle-bracket text stays in the source slices.
 _TAG = re.compile(
@@ -105,7 +192,7 @@ def plain_note_text(value):
 def read_notes(p, raw=False):
     data=json.loads(p.read_text(encoding='utf-8-sig'))
     if data.get('format')!='mi-text-1' or not data.get('complete') or data['errors'] or len(data['notes'])!=data['expected']:
-        raise ValueError('Копия неполная. Повторите выгрузку из Xiaomi Cloud.')
+        raise ValueError(tr('incomplete'))
     notes={}
     def record_preview(record):
         if isinstance(record,dict):
@@ -115,51 +202,54 @@ def read_notes(p, raw=False):
         return repr(sample[:30])+('…' if len(sample)>30 else '')
     for number,n in enumerate(data['notes'],1):
         if not isinstance(n,dict):
-            raise ValueError('Запись № %s: ожидался объект JSON, получено %s. Первые символы: %s.'%(number,type(n).__name__,record_preview(n)))
+            raise ValueError(tr('bad_record')%(number,type(n).__name__,record_preview(n)))
         missing=[key for key in ('id','title','content') if key not in n]
         if missing:
-            raise ValueError('Запись № %s: отсутствуют поля %s. Первые символы: %s.'%(number,', '.join(missing),record_preview(n)))
+            raise ValueError(tr('missing')%(number,', '.join(missing),record_preview(n)))
         if not isinstance(n['title'],str) or not isinstance(n['content'],str):
-            raise ValueError('Запись № %s: поля title и content должны быть текстом. Первые символы: %s.'%(number,record_preview(n)))
+            raise ValueError(tr('bad_text')%(number,record_preview(n)))
         title=n['title'].strip()
         body=n['content'] if raw else plain_note_text(n['content'])
         text=(title+'\n\n' if title and body else title)+body
         preview=repr(text[:30])+('…' if len(text)>30 else '')
         problems=[]
-        if not text.strip(): problems.append('текст пустой или состоит из пробелов')
-        if '\0' in text: problems.append('содержит нулевой символ')
+        if not text.strip(): problems.append(tr('blank'))
+        if '\0' in text: problems.append(tr('null'))
         size=len(text.encode('utf-8'))
-        if size>120000: problems.append('размер %s байт превышает лимит 120000 байт'%size)
+        if size>120000: problems.append(tr('large')%size)
         if problems:
-            raise ValueError('Запись № %s: %s. Первые символы: %s'%(number,'; '.join(problems),preview))
-        if n['id'] in notes: raise ValueError('Запись № %s: повтор идентификатора. Первые символы: %s'%(number,preview))
+            raise ValueError(tr('invalid')%(number,'; '.join(problems),preview))
+        if n['id'] in notes: raise ValueError(tr('duplicate')%(number,preview))
         notes[n['id']]=text
-    if not notes: raise ValueError('Нет записей')
+    if not notes: raise ValueError(tr('no_notes'))
     return notes
 
 def adb(*args,script=None):
     path=next((str(p) for p in (HOME/'platform-tools'/'adb.exe',HOME/'adb.exe') if p.exists()),None) or shutil.which('adb')
-    if not path: raise ValueError('Поместите папку platform-tools с adb.exe рядом с программой.')
+    if not path: raise ValueError(tr('adb_path'))
     r=subprocess.run([path,*args],input=script.encode() if script else None,capture_output=True,timeout=35,creationflags=0x08000000)
-    if r.returncode: raise ValueError('Ошибка ADB. Проверьте подключение, разрешение отладки и наличие только одного телефона.')
+    if r.returncode: raise ValueError(tr('adb_error'))
     return r.stdout.decode('utf8','replace').strip()
 
 def screen():
     s=adb('shell','dumpsys','window','displays')
     if 'mCurrentFocus=' not in s:s=adb('shell','dumpsys','window')
     m=re.search(r'mCurrentFocus=.*?\s([\w.]+)/([\w.$]+)',s)
-    if not m or m[1]!=PKG: raise ValueError('На переднем плане должно быть приложение Samsung Notes. Проверьте экран телефона.')
+    if not m or m[1]!=PKG: raise ValueError(tr('foreground'))
     return m[2]
 
 def choose():
     raw=adb('exec-out','uiautomator','dump','/dev/tty')
-    tree=ET.fromstring(raw[raw.index('<?xml'):raw.index('</hierarchy>')+12])
+    try:
+        tree=ET.fromstring(raw[raw.index('<?xml'):raw.index('</hierarchy>')+12])
+    except (ValueError, ET.ParseError) as exc:
+        raise ValueError(tr('choice_error')) from exc
     found=[]
     for node in tree.iter('node'):
         a=node.attrib
         if a.get('package')==PKG and a.get('text','').strip().lower() in ('новая заметка','создать заметку','создать новую заметку','new note','create note','create new note'):
             found.append(list(map(int,re.findall(r'\d+',a['bounds']))))
-    if len(found)!=1: raise ValueError('Не найдена единственная кнопка создания новой заметки. Проверьте телефон.')
+    if len(found)!=1: raise ValueError(tr('choice_error'))
     x,y,u,v=found[0]
     screen()
     adb('shell','input','tap',str((x+u)//2),str((y+v)//2))
@@ -168,30 +258,46 @@ def choose():
 def share(text):
     cmd='am start -W -a android.intent.action.SEND -t text/plain -p '+PKG+' --es android.intent.extra.TEXT '+shlex.quote(text)+'\n'
     s=adb('shell','-T','sh',script=cmd)
-    if 'Status: ok' not in s: raise ValueError('Samsung Notes не подтвердил открытие текста.')
+    if 'Status: ok' not in s: raise ValueError(tr('share_error'))
     time.sleep(1.5)
     return screen()
 
 class App:
     def __init__(self,w):
         self.w=w
-        w.title('Mi 10   →   Galaxy S25     •     Перенос заметок')
+        global LANG
+        LANG = read_language()
+        self.raw = False
+        self.bindings = []
+        self.actions = []
         w.geometry('800x675')
         w.configure(bg='#f0f5f8')
         self.notes={};self.events=queue.Queue();self.stop=threading.Event()
         self.plan=None;self.busy=False
         self.label=lambda t,size=11:tk.Label(w,text=t,font=('Segoe UI',size),bg='#f0f5f8',fg='#153651',anchor='w',justify='left',wraplength=710)
-        self.label('Перенос в Samsung Notes',20).pack(fill='x',padx=24,pady=(18,6))
-        self.label('Откройте JSON из Xiaomi Cloud. Проверьте количество и текст. Подключите только Samsung и откройте список всех заметок.').pack(fill='x',padx=24)
-        self.actions=[]
+        header = tk.Frame(w, bg='#f0f5f8')
+        header.pack(fill='x', padx=24, pady=(18,6))
+        self.language = ttk.Combobox(header, values=list(LANGUAGES.values()), state='readonly', width=12)
+        self.language.set(LANGUAGES[LANG])
+        self.language.bind('<<ComboboxSelected>>', self.switch)
+        self.language.pack(side='right')
+        self.bindings.append((tk.Label(header, font=('Segoe UI',20),bg='#f0f5f8',fg='#153651'), 'heading'))
+        self.bindings[-1][0].pack(side='left')
+        def label(key):
+            widget = self.label('')
+            self.bindings.append((widget,key))
+            return widget
+        label('intro').pack(fill='x',padx=24)
         def row():
             f=tk.Frame(w,bg='#f0f5f8');f.pack(fill='x',padx=24,pady=9);return f
         def add(f,t,fn):
-            b=ttk.Button(f,text=t,command=fn,padding=6);b.pack(side='left',padx=(0,6));self.actions.append(b)
-        f=row();add(f,'1. Открыть JSON',self.load);add(f,'2. Проба одной заметки',lambda:self.run(False));add(f,'3. Перенести остальные',lambda:self.run(True))
-        ttk.Button(f,text='Стоп',command=self.stop.set,padding=6).pack(side='right')
-        f=row();add(f,'Открыть JSON без обработки разметки',lambda:self.load(True))
-        self.status=self.label('Файл не выбран');self.status.pack(fill='x',padx=24)
+            b=ttk.Button(f,text=t,command=fn,padding=6);b.pack(side='left',padx=(0,6));self.actions.append(b);self.bindings.append((b,t))
+        f=row();add(f,'open',self.load);add(f,'trial',lambda:self.run(False));add(f,'batch',lambda:self.run(True))
+        stop=ttk.Button(f,command=self.stop.set,padding=6)
+        stop.pack(side='right')
+        self.bindings.append((stop,'stop'))
+        f=row();add(f,'raw_open',lambda:self.load(True))
+        self.status=self.label(tr('no_file'));self.status.pack(fill='x',padx=24)
         self.bar=ttk.Progressbar(w);self.bar.pack(fill='x',padx=24,pady=6)
         f=row()
         self.lst=tk.Listbox(f,width=34,height=11,exportselection=False,font=('Segoe UI',10))
@@ -200,24 +306,78 @@ class App:
         self.lst.bind('<<ListboxSelect>>',self.preview)
         self.txt=tk.Text(f,height=10,wrap='word',font=('Segoe UI',10),state='disabled',padx=8,pady=8)
         self.txt.pack(side='left',fill='both',expand=True)
-        f=row();add(f,'Отметить спорную запись как сохранённую',lambda:self.resolve(True));add(f,'Разрешить повтор спорной записи',lambda:self.resolve(False))
-        self.label('✓ подтверждено вами      → отправлено      ? проверьте на телефоне\nПеред массовым запуском убедитесь, что пробная заметка сохранилась.').pack(fill='x',padx=24)
+        f=row();add(f,'saved',lambda:self.resolve(True));add(f,'retry',lambda:self.resolve(False))
+        label('legend').pack(fill='x',padx=24)
+        self.translate()
         w.protocol('WM_DELETE_WINDOW',self.close);w.after(150,self.poll)
+    def translate(self):
+        for widget,key in self.bindings:
+            widget.config(text=tr(key))
+        mode = ('raw' if self.raw else 'parsed') if self.notes else 'title'
+        self.w.title(f'MiTransfer {VERSION} • {tr(mode)}')
+        if self.notes:
+            done = sum(self.state.get(k) in ('✓','→') for k in self.notes)
+            self.status.config(text=tr('summary') % (done,len(self.notes)))
+        else:
+            self.status.config(text=tr('no_file'))
+
+    def switch(self, event=None):
+        global LANG
+        LANG = list(LANGUAGES)[self.language.current()]
+        self.translate()
+        try:
+            LANG_FILE.parent.mkdir(parents=True,exist_ok=True)
+            LANG_FILE.write_text(LANG,encoding='utf8')
+        except OSError:
+            self.dialog('MiTransfer', tr('pref'))
+
+    def dialog(self, title, text, question=False):
+        window = tk.Toplevel(self.w)
+        window.title(title)
+        window.transient(self.w)
+        window.resizable(False,False)
+        ttk.Label(window,text=text,wraplength=460,justify='left').pack(padx=22,pady=20)
+        controls = ttk.Frame(window)
+        controls.pack(pady=(0,16))
+        answer = False
+        def confirm():
+            nonlocal answer
+            answer = True
+            window.destroy()
+        button = ttk.Button(controls,text=tr('yes' if question else 'ok'),command=confirm)
+        button.pack(side='left',padx=5)
+        if question:
+            button = ttk.Button(controls,text=tr('no'),command=window.destroy)
+            button.pack(side='left',padx=5)
+        window.bind('<Escape>',lambda e: window.destroy())
+        window.update_idletasks()
+        x = self.w.winfo_rootx() + (self.w.winfo_width()-window.winfo_reqwidth())//2
+        y = self.w.winfo_rooty() + (self.w.winfo_height()-window.winfo_reqheight())//2
+        window.geometry(f'+{max(0,x)}+{max(0,y)}')
+        window.grab_set()
+        button.focus_set()
+        window.wait_window()
+        return answer
+
+    def confirm(self,title,text):
+        return self.dialog(title,text,True)
+
     def close(self):
         if self.busy:self.stop.set()
         else:self.w.destroy()
     def load(self, raw=False):
-        name=filedialog.askopenfilename(filetypes=[('Xiaomi JSON','*.json')])
+        name=filedialog.askopenfilename(title=tr('open'),filetypes=[('Xiaomi JSON','*.json')])
         if not name:return
         try:
             p=Path(name);notes=read_notes(p, raw)
             log=p.parent/'MiTransfer-progress.json'
             state=json.loads(log.read_text('utf8')) if log.exists() else {}
-            if not isinstance(state,dict):raise ValueError('Повреждён журнал')
-            self.w.title('MiTransfer 0.1.1 • '+('Исходный текст' if raw else 'Обработка разметки'))
-            self.log=log;self.notes=notes;self.state=state;self.plan=None
+            if not isinstance(state,dict):raise ValueError(tr('bad_log'))
+            self.raw=raw
+            self.log=log;self.notes=notes;self.state=state;self.plan=None;self.translate()
             self.refresh()
-        except Exception as e:messagebox.showerror('Файл',str(e))
+        except (json.JSONDecodeError,UnicodeError,AttributeError,TypeError):self.dialog(tr('file'),tr('json_error'))
+        except Exception as e:self.dialog(tr('file'),str(e))
     def mark(self,k,v):
         self.state[k]=v
         tmp=self.log.with_suffix('.tmp')
@@ -232,7 +392,7 @@ class App:
             self.lst.insert('end',f'{v or "·"} {i+1}   '+t.strip().splitlines()[0][:25])
         self.lst.selection_set(idx or 0);self.lst.see(idx or 0);self.preview()
         self.bar.config(maximum=len(self.notes),value=done)
-        self.status.config(text=f'Обработано {done} из {len(self.notes)}. Журнал рядом с JSON.')
+        self.status.config(text=tr('summary')%(done,len(self.notes)))
     def preview(self,*_):
         if self.lst.curselection():
             self.txt.config(state='normal');self.txt.delete('1.0','end')
@@ -240,21 +400,22 @@ class App:
     def resolve(self,ok):
         for i,k in enumerate(self.notes):
             if self.state.get(k)=='?':
-                if messagebox.askyesno('Сверка',f'Запись № {i+1}. '+('Она точно сохранена?' if ok else 'Она отсутствует на телефоне? Повтор может создать дубль.')):
+                if self.confirm(tr('check'),tr('number')%(i+1)+(tr('saved_confirm') if ok else tr('retry_confirm'))):
                     self.mark(k,'✓' if ok else '');self.refresh()
                 return
-        messagebox.showinfo('Сверка','Спорных записей нет.')
+        self.dialog(tr('check'),tr('no_pending'))
     def run(self,mass):
         if not self.notes:return
-        if any(self.state.get(k)=='?' for k in self.notes):return messagebox.showwarning('Сверка','Сначала проверьте спорную запись.')
+        if any(self.state.get(k)=='?' for k in self.notes):return self.dialog(tr('check'),tr('pending'))
         keys=[k for k in self.notes if not self.state.get(k)]
-        if not keys:return messagebox.showinfo('Сверка','Очередь пуста. Проверьте результат на телефоне.')
-        if mass and not self.plan:return messagebox.showinfo('Проба','Сначала перенесите одну запись.')
+        if not keys:return self.dialog(tr('check'),tr('empty'))
+        if mass and not self.plan:return self.dialog(tr('test'),tr('first'))
         if not mass:
             sel=list(self.notes)[self.lst.curselection()[0]] if self.lst.curselection() else None
             keys=[sel if sel in keys else keys[0]];self.plan=None
-        if not messagebox.askyesno('Samsung Notes',f'Передать записей — {len(keys)}. Открыт список всех заметок? Телефон должен оставаться разблокированным.'):return
+        if not self.confirm('Samsung Notes',tr('confirm')%len(keys)):return
         self.stop.clear();self.busy=True
+        self.language.config(state='disabled')
         for b in self.actions:b.config(state='disabled')
         threading.Thread(target=self.worker,args=(keys,mass),daemon=True).start()
     def ask(self,q):
@@ -262,42 +423,44 @@ class App:
     def worker(self,keys,mass):
         try:
             device=adb('get-serialno')
-            if adb('shell','getprop','ro.product.manufacturer').lower()!='samsung':raise ValueError('Подключите Samsung.')
+            if adb('shell','getprop','ro.product.manufacturer').lower()!='samsung':raise ValueError(tr('connect'))
             base=screen()
-            if mass and (device,base)!=self.plan[:2]:raise ValueError('Вернитесь в тот же список на том же Samsung.')
+            if mass and (device,base)!=self.plan[:2]:raise ValueError(tr('same'))
             for i,k in enumerate(keys):
                 if self.stop.is_set():break
-                if screen()!=base or adb('get-serialno')!=device:raise ValueError('Изменился экран или телефон.')
-                self.events.put(('progress',f'Передача {i+1} из {len(keys)}'))
+                if screen()!=base or adb('get-serialno')!=device:raise ValueError(tr('changed'))
+                self.events.put(('progress',tr('progress')%(i+1,len(keys))))
                 self.mark(k,'?')
                 first=share(self.notes[k])
-                if mass and first!=self.plan[2]:raise ValueError('Изменился экран приёма текста.')
-                pick=self.plan[3] if mass else self.ask('На телефоне виден выбор между новой и существующей заметкой? Нажмите «Да» только если есть такой выбор. Если уже открыт редактор, нажмите «Нет».')
+                if mass and first!=self.plan[2]:raise ValueError(tr('receive'))
+                pick=self.plan[3] if mass else self.ask(tr('chooser'))
                 if pick:choose()
                 edit=screen()
-                if edit==base or mass and edit!=self.plan[4]:raise ValueError('Не удалось отличить редактор от списка. Проверьте сохранение вручную.')
-                if not mass and not self.ask('В редакторе появилась НОВАЯ заметка с правильным текстом? «Да» запустит сохранение кнопкой «Назад».'):raise ValueError('Проба остановлена.')
+                if edit==base or mass and edit!=self.plan[4]:raise ValueError(tr('editor'))
+                if not mass and not self.ask(tr('new_note')):raise ValueError(tr('cancelled'))
                 for j in range(3):
                     if screen()!=edit:break
                     adb('shell','input','keyevent','4');time.sleep(1.35)
-                if screen()!=base:raise ValueError('Нет возврата к списку. Проверьте последнюю заметку.')
+                if screen()!=base:raise ValueError(tr('return'))
                 if not mass:
-                    if not self.ask('Проверьте, что запись сохранилась ровно один раз. Вернитесь к списку. Всё верно?'):raise ValueError('Нужна ручная сверка.')
+                    if not self.ask(tr('verify')):raise ValueError(tr('manual'))
                     self.plan=(device,base,first,pick,edit)
                 self.mark(k,'→' if mass else '✓')
                 self.events.put(('bar',))
-            self.events.put(('end','Остановлено.' if self.stop.is_set() else 'Передача завершена. Сверьте результат в Samsung Notes.'))
-        except Exception as e:self.events.put(('end',str(e)[:250]+'\nПроверьте запись со знаком ? перед повтором.'))
+            self.events.put(('end',tr('stopped') if self.stop.is_set() else tr('finished')))
+        except subprocess.TimeoutExpired:self.events.put(('end',tr('timeout')+tr('warning')))
+        except Exception as e:self.events.put(('end',str(e)[:250]+tr('warning')))
     def poll(self):
         while not self.events.empty():
             a=self.events.get()
-            if a[0]=='ask':a[2].put(messagebox.askyesno('Проверка экрана',a[1]))
+            if a[0]=='ask':a[2].put(self.confirm(tr('screen'),a[1]))
             elif a[0]=='progress':self.status.config(text=a[1])
             elif a[0]=='bar':self.bar.step()
             else:
                 self.busy=False
+                self.language.config(state='readonly')
                 for b in self.actions:b.config(state='normal')
-                self.refresh();messagebox.showinfo('Перенос',a[1])
+                self.refresh();self.dialog(tr('transfer'),a[1])
         self.w.after(150,self.poll)
 if __name__=='__main__':
     root=tk.Tk();App(root);root.mainloop()

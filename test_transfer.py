@@ -58,3 +58,48 @@ class MarkupTests(unittest.TestCase):
             save()
             with self.assertRaisesRegex(ValueError, '№ 101'):
                 read_notes(p)
+
+
+class LanguageTests(unittest.TestCase):
+    def test_catalog(self):
+        import transfer as t
+        for key, (ru, en) in t.MESSAGES.items():
+            with self.subTest(key=key):
+                self.assertTrue(ru and en)
+                self.assertEqual(ru.count('%s'), en.count('%s'))
+                self.assertNotRegex(en, '[а-яА-ЯёЁ]')
+
+    def test_language_switch(self):
+        import transfer as t
+        from unittest.mock import patch
+        try:
+            root = t.tk.Tk()
+        except t.tk.TclError as exc:
+            self.skipTest(str(exc))
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        with TemporaryDirectory() as folder, patch.object(t, 'LANG_FILE', Path(folder)/'language.txt'), patch.object(t, 'LANG', 'ru'):
+            app = t.App(root)
+            self.assertEqual(app.language.get(), 'Русский')
+            app.notes = {'1': 'Привет, world!', '2': 'Hello'}
+            app.state = {'1': '✓'}
+            app.plan = ('device', 'list')
+            app.refresh()
+            for index, code in [(1,'en'), (0,'ru')]:
+                app.language.current(index)
+                app.switch()
+                self.assertEqual(t.read_language(), code)
+                self.assertEqual(app.lst.curselection(), (1,))
+                self.assertEqual(app.txt.get('1.0','end-1c'), 'Hello')
+                self.assertEqual(app.plan, ('device', 'list'))
+                self.assertEqual(app.status.cget('text'), t.MESSAGES['summary'][index] % (1,2))
+                for widget,key in app.bindings:
+                    self.assertEqual(widget.cget('text'), t.MESSAGES[key][index])
+                with self.assertRaisesRegex(ValueError, 'Incomplete' if index else 'Копия'):
+                    read_notes(self.sample(folder))
+
+    @staticmethod
+    def sample(folder):
+        path = Path(folder)/'invalid.json'
+        path.write_text('{}')
+        return path

@@ -1,13 +1,17 @@
-# MiTransfer 0.1.0
+# MiTransfer 0.1.1
 
 Пробная утилита для переноса текстовых заметок из Xiaomi Cloud в Samsung Notes через USB. Рассчитана на Windows, Xiaomi Mi 10 с MIUI Global 12.0.7 и Galaxy S25.
 
-[Инструкция](Инструкция.txt) · [Скачать сборку Windows](https://github.com/gerasimenkoab/MiTransfer/releases/download/v0.1.0/MiTransfer.zip)
+[English](README.en.md) · [Инструкция](Инструкция.txt) · [Скачать сборку Windows](https://github.com/gerasimenkoab/MiTransfer/releases/download/v0.1.1/MiTransfer.zip)
 
 1. Загрузите папку Xiaomi как распакованное расширение Chrome или Edge. Откройте заметки в [Xiaomi Cloud](https://i.mi.com/) и запустите расширение.
 2. Сверьте число записей в JSON с количеством заметок на телефоне. Храните незашифрованную копию вне репозитория.
 3. Подключите Samsung с отладкой по USB. Для работы нужны [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools).
 4. Откройте все заметки в Samsung Notes и выполните пробу одной записи. Проверьте текст и сохранение перед массовым запуском.
+
+## Что изменилось в 0.1.1
+
+Обработчик сохраняет адреса в угловых скобках, сравнения и пустые строки. Для знакомых тегов списков и флажков он добавляет маркеры •, [x] и [ ]. Если заметка содержит примеры HTML, используйте «Открыть JSON без обработки разметки». Режим действует на весь файл. Проверьте текст в окне предварительного просмотра.
 
 ## Ограничения
 
@@ -18,6 +22,7 @@
 Для запуска нужен Python 3.11 с Tk. Поместите platform-tools рядом с transfer.py или добавьте adb в PATH.
 
 ~~~powershell
+python -m unittest -v
 python transfer.py
 ~~~
 
@@ -27,4 +32,4 @@ python transfer.py
 python -m PyInstaller --onefile --windowed --name MiTransfer transfer.py
 ~~~
 
-Файл появится в dist. В архив релиза также входят папка Xiaomi, исходник transfer.py и инструкция.
+Файл появится в dist. В архив релиза также входят папка Xiaomi, исходник transfer.py и документация на русском и английском языках.

@@ -1,0 +1,60 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from transfer import plain_note_text, read_notes
+
+
+class MarkupTests(unittest.TestCase):
+    def test_literal_text(self):
+        for text in ('Иван <ivan@example.org>', 'Пользователь <name> готов',
+                     'Формула a<b и c>d', '5 < 10, 7 > 2 🐈', 'Код &lt;div&gt;',
+                     '  отступ\n\n\n  текст  ', '<text>незакрытый', 'x<b>y'):
+            with self.subTest(text=text):
+                self.assertEqual(plain_note_text(text), text)
+
+    def test_mixed_content(self):
+        source = '<text>Иван <ivan@example.org> &amp; <name> a<b и c>d</text>'
+        self.assertEqual(plain_note_text(source), 'Иван <ivan@example.org> & <name> a<b и c>d')
+
+    def test_breaks(self):
+        for source, expected in [
+            ('<text>А</text><paragraph>Б</paragraph>', 'А\nБ'),
+            ('<p>А<br><br/>Б</p>', 'А\n\nБ'),
+            ('<p>А</p><p></p><p>Б</p>', 'А\n\nБ'),
+            ('<text>А\r\n\r\nБ</text>', 'А\n\nБ'),
+            ('<p>А</p>\n<p>Б</p>', 'А\nБ'),
+            ('<div>А &amp; Б<br>В</div>', 'А & Б\nВ'),
+            ('<b>&lt;text&gt;</b>', '<text>'),
+        ]:
+            with self.subTest(source=source):
+                self.assertEqual(plain_note_text(source), expected)
+
+    def test_lists(self):
+        for source, expected in [
+            ('<ul><li>А</li><li>Б</li></ul>', '• А\n• Б'),
+            ('<bullet><text>Пункт</text></bullet>', '• Пункт'),
+            ('<checkbox checked="true">Купить</checkbox>', '[x] Купить'),
+            ("<checkbox checked='false'>Купить</checkbox>", '[ ] Купить'),
+            ('<checkbox checked="1"/><text>А</text><checkbox/><text>Б</text>', '[x] А\n[ ] Б'),
+            ('<input type="checkbox" checked>Готово', '[x] Готово'),
+            ('<checkbox checked=true/>Готово', '[x] Готово'),
+        ]:
+            with self.subTest(source=source):
+                self.assertEqual(plain_note_text(source), expected)
+
+    def test_import(self):
+        with TemporaryDirectory() as folder:
+            p = Path(folder) / 'sample.json'
+            notes = [dict(id=str(i), title='Тест', content=f'<text>{i} 🐈</text>') for i in range(300)]
+            def save():
+                p.write_text(json.dumps(dict(format='mi-text-1', complete=True, errors=[],
+                                             expected=len(notes), notes=notes)), encoding='utf8')
+            save()
+            self.assertEqual(read_notes(p), {str(i): f'Тест\n\n{i} 🐈' for i in range(300)})
+            self.assertEqual(read_notes(p, raw=True)['0'], 'Тест\n\n<text>0 🐈</text>')
+            notes[100].update(title='', content='<text></text>')
+            save()
+            with self.assertRaisesRegex(ValueError, '№ 101'):
+                read_notes(p)

@@ -1,0 +1,85 @@
+MiTransfer 0.1.1 • Xiaomi Mi 10 → Galaxy S25
+
+Extract the entire ZIP into its own folder. Keep your original notes.
+This preview has not been tested with your cloud account or a physical S25.
+
+1. Export a backup
+
+Wait for the Mi 10 to sync. In Chrome or Edge on your computer, sign in at
+https://i.mi.com/ and open Notes. Compare the number of regular notes with
+your phone. Private, deleted and unsynced notes may be missing.
+
+Open chrome://extensions or edge://extensions. Turn on Developer mode,
+select Load unpacked and choose the Xiaomi folder from the extracted ZIP.
+Return to the Notes tab. Open the extensions menu and select “Xiaomi → JSON”.
+If the site opens in a new tab, sign in there, open Notes and run it again.
+Keep the tab open until the Xiaomi-….json file downloads.
+
+The extension reads the list and full note contents from the Xiaomi site.
+You do not need to give the desktop app a password or browser cookies.
+You can remove the extension and turn off browser Developer mode afterwards.
+
+Stop if the count differs, an error appears or the filename contains PARTIAL.
+Keep the unencrypted backup in a private folder. Do not share it. Use the same
+folder for subsequent exports to retain progress. Use another folder for a
+different phone or account.
+
+2. Prepare the Galaxy
+
+Download SDK Platform-Tools for Windows from Google
+https://developer.android.com/tools/releases/platform-tools
+Extract the complete platform-tools folder beside MiTransfer.exe. Check that
+platform-tools\adb.exe exists. The unsigned EXE runs without Python. The ZIP
+also contains transfer.py for inspection or use with Python 3.11 and Tk.
+
+On the Galaxy, open Settings → About phone → Software information.
+Tap Build number seven times and enter the PIN on your phone if prompted.
+Open Settings → Developer options and enable USB debugging. Connect only
+the Samsung phone with a USB data cable. Authorize only your own computer.
+The authorization prompt may appear on the first attempt.
+
+Back up important Samsung notes. Open Samsung Notes, dismiss welcome dialogs,
+select All notes and record the current count. Keep the screen on and unlocked.
+
+3. Transfer notes
+
+Start MiTransfer.exe. Select “1. Открыть JSON” (Open JSON). Verify the count
+and preview several long notes from beginning to end. Titles appear at the
+start of the text. Dates remain in the backup. Folders and rich formatting
+are not recreated. Supported checkboxes appear as [x] or [ ].
+
+If literal HTML examples change in the preview, select “Открыть JSON без
+обработки разметки” (Open JSON without markup processing) and reopen the file.
+This preserves tags for the whole file. The progress log still applies.
+Previously sent notes will not be updated.
+
+Select a short, non-sensitive note. Click “2. Проба одной заметки” (Test one
+note). Answer Да for Yes or Нет for No. Confirm the All notes screen first.
+If asked whether the phone offers a choice between a new and an existing
+note, answer Yes only if that choice is visible. Answer No if the editor
+is already open. The app looks for a Russian or English New note button.
+Never select an existing note. Stop if the screen is unexpected.
+
+Confirm the new note contains the right text before the app presses Back.
+Then verify it was saved exactly once and is editable. Return to All notes
+before confirming the result. You can repeat the test with a longer note.
+
+Select “3. Перенести остальные” (Transfer remaining notes). Watch the first
+few transfers without interacting with the phone. “Стоп” (Stop) takes effect
+after the current operation. If the app cannot identify a screen, stop and
+record the error and button labels. Redact note previews before sharing errors.
+
+4. Verify and resume
+
+✓ means you confirmed the note. → means the app returned to the list after
+sending. Compare the increase in count with the export and spot-check texts.
+MiTransfer does not read the Samsung database or detect existing duplicates.
+
+Keep MiTransfer-progress.json beside your export. It tracks IDs and skips
+processed notes even if their contents change. If a note shows ?, search
+for it on the phone. If it is present, click “Отметить спорную запись как
+сохранённую” (Mark as saved). If absent, click “Разрешить повтор спорной
+записи” (Allow retry). After restarting, test one remaining note again.
+
+When finished, turn off USB debugging and revoke USB debugging authorizations
+in Developer options on the Galaxy.

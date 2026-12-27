@@ -1,23 +1,84 @@
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import json, os, re, sys, subprocess, shutil, time, shlex, threading, queue
+from html.parser import HTMLParser
 from pathlib import Path
 import xml.etree.ElementTree as ET
 PKG='com.samsung.android.app.notes'
 HOME=Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent
+
+class NoteTextParser(HTMLParser):
+    BLOCK_TAGS={'text','paragraph','div','p','li'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts=[]
+
+    def newline(self):
+        if self.parts and self.parts[-1]!='\n':
+            self.parts.append('\n')
+
+    def handle_starttag(self,tag,attrs):
+        attrs=dict(attrs)
+        if tag=='br':
+            self.newline()
+        elif tag in self.BLOCK_TAGS:
+            self.newline()
+            if tag=='li': self.parts.append('• ')
+        elif tag=='bullet':
+            self.newline();self.parts.append('• ')
+        elif tag=='checkbox':
+            self.newline();self.parts.append('[ ] ')
+        elif tag=='img':
+            self.parts.append('['+(attrs.get('alt') or 'изображение')+']')
+
+    def handle_endtag(self,tag):
+        if tag in self.BLOCK_TAGS or tag in ('bullet','checkbox'):
+            self.newline()
+
+    def handle_data(self,data):
+        self.parts.append(data)
+
+def plain_note_text(value):
+    parser=NoteTextParser()
+    parser.feed(value)
+    parser.close()
+    text=''.join(parser.parts).replace('\r\n','\n').replace('\r','\n')
+    text=re.sub(r'[ \t]+\n','\n',text)
+    text=re.sub(r'\n{3,}','\n\n',text)
+    return text.strip()
 
 def read_notes(p):
     data=json.loads(p.read_text(encoding='utf-8-sig'))
     if data.get('format')!='mi-text-1' or not data.get('complete') or data['errors'] or len(data['notes'])!=data['expected']:
         raise ValueError('Копия неполная. Повторите выгрузку из Xiaomi Cloud.')
     notes={}
-    for n in data['notes']:
+    def record_preview(record):
+        if isinstance(record,dict):
+            sample='\n'.join(value for value in (record.get('title'),record.get('content')) if isinstance(value,str))
+        else:
+            sample=str(record)
+        return repr(sample[:30])+('…' if len(sample)>30 else '')
+    for number,n in enumerate(data['notes'],1):
+        if not isinstance(n,dict):
+            raise ValueError('Запись № %s: ожидался объект JSON, получено %s. Первые символы: %s.'%(number,type(n).__name__,record_preview(n)))
+        missing=[key for key in ('id','title','content') if key not in n]
+        if missing:
+            raise ValueError('Запись № %s: отсутствуют поля %s. Первые символы: %s.'%(number,', '.join(missing),record_preview(n)))
+        if not isinstance(n['title'],str) or not isinstance(n['content'],str):
+            raise ValueError('Запись № %s: поля title и content должны быть текстом. Первые символы: %s.'%(number,record_preview(n)))
         title=n['title'].strip()
-        body=n['content'].replace('\r\n','\n')
+        body=plain_note_text(n['content'])
         text=(title+'\n\n' if title and body else title)+body
-        if not text.strip() or '\0' in text or len(text.encode())>120000 or re.search(r'<(?:text|paragraph|bullet|checkbox|div|p|img)\b[^>]*>',body,re.I):
-            raise ValueError('Проверьте запись № %s в JSON. Пустой, размеченный или слишком длинный текст.'%(len(notes)+1))
-        if n['id'] in notes: raise ValueError('Повтор идентификатора')
+        preview=repr(text[:30])+('…' if len(text)>30 else '')
+        problems=[]
+        if not text.strip(): problems.append('текст пустой или состоит из пробелов')
+        if '\0' in text: problems.append('содержит нулевой символ')
+        size=len(text.encode('utf-8'))
+        if size>120000: problems.append('размер %s байт превышает лимит 120000 байт'%size)
+        if problems:
+            raise ValueError('Запись № %s: %s. Первые символы: %s'%(number,'; '.join(problems),preview))
+        if n['id'] in notes: raise ValueError('Запись № %s: повтор идентификатора. Первые символы: %s'%(number,preview))
         notes[n['id']]=text
     if not notes: raise ValueError('Нет записей')
     return notes

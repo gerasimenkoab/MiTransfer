@@ -1,13 +1,15 @@
-﻿MiTransfer 0.1.2 • Xiaomi Mi 10 → Galaxy S25
+﻿MiTransfer 0.1.3 • Xiaomi Mi 10 → Galaxy S25
 
 Extract the entire ZIP into its own folder. Keep your original notes.
 This preview has not been tested with your cloud account or a physical S25.
 
-Choose English at the top right of the extension popup and the desktop app.
-Both default to Russian and save your preferences independently. Change the
+On first use, the app checks the Windows display language and the extension
+checks the browser interface language. Russian selects Russian. All other
+languages, including unknown ones, select English. Use the top-right menu
+to override either setting. Both remember your choice independently. Change the
 desktop language before or after a transfer. Note contents stay unchanged.
-When upgrading, replace the previous unpacked extension with the new Xiaomi
-folder and refresh the Notes tab.
+To keep your preferences when upgrading, update the files in the same Xiaomi
+folder, reload the extension in the browser and refresh the Notes tab.
 
 1. Export a backup
 
@@ -18,7 +20,7 @@ your phone. Private, deleted and unsynced notes may be missing.
 Open chrome://extensions or edge://extensions. Turn on Developer mode,
 select Load unpacked and choose the Xiaomi folder from the extracted ZIP.
 Return to the Notes tab. Open the extensions menu and select “Xiaomi → JSON”.
-Choose English and click “Export JSON”. If you see “Open Xiaomi Cloud” instead,
+Click “Export JSON”. If you see “Open Xiaomi Cloud” instead,
 click it, sign in, open Notes and use the extension there to export.
 Keep the tab open until the Xiaomi-….json file downloads.
 

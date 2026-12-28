@@ -8,10 +8,11 @@ const source = name => fs.readFileSync(path.join(__dirname, 'Xiaomi', name), 'ut
 
 function fakeTab() {
   const elements = {lang:{}, info:{}, run:{}};
-  const page = {href:'https://i.mi.com/note/'};
+  const page = {locale:'ru-RU',href:'https://i.mi.com/note/'};
   const state = {};
   const listeners = new Set();
   const chrome = {
+    i18n:{getUILanguage:()=>page.locale},
     storage:{
       local:{
         get:async()=>({...state}),
@@ -95,4 +96,23 @@ test('export, language changes and listener cleanup',async()=>{
   assert.equal(page.box.children.at(-1).textContent,'Скачать JSON ещё раз');
   button.onclick();
   assert.equal(listeners.size,0);
+});
+
+test('first popup uses browser UI language and keeps existing choices', async()=>{
+  for (const [locale,expected] of [['ru','ru'],['RU-ru','ru'],['ru_BY','ru'],
+      ['en-US','en'],['de','en'],['uk-UA','en'],['rue','en'],['','en']]) {
+    const {page,state,elements,run}=fakeTab();
+    page.locale=locale;
+    await run('popup.js');
+    assert.equal(elements.lang.value,expected);
+    assert.equal(state.lang,expected);
+    page.locale=expected==='ru'?'en-US':'ru-RU';
+    await run('popup.js');
+    assert.equal(elements.lang.value,expected);
+    elements.lang.value=expected==='ru'?'en':'ru';
+    await elements.lang.onchange();
+    page.locale=locale;
+    await run('popup.js');
+    assert.notEqual(elements.lang.value,expected);
+  }
 });

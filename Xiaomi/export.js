@@ -1,7 +1,9 @@
 void (async()=>{
  if(!/^https:\/\/([a-z0-9-]+\.)*i\.mi\.com\//i.test(location.href))return;
  const settings=await chrome.storage.local.get("lang");
- let lang=settings.lang==="en"?"en":"ru";
+ const resolveLanguage=value=>value==="ru"||value==="en" ? value :
+   (/^ru(?:[-_]|$)/i.test(chrome.i18n.getUILanguage())?"ru":"en");
+ let lang=resolveLanguage(settings.lang);
  const labels={
   stop:["Остановить","Stop"],close:["Закрыть","Close"],
   read:["Читаю список заметок…","Reading the note list…"],
@@ -35,7 +37,7 @@ void (async()=>{
  }
  function update(changes,area){
   if(area==="local" && changes.lang){
-   lang=changes.lang.newValue==="en"?"en":"ru";
+   lang=resolveLanguage(changes.lang.newValue);
    render();
   }
  }

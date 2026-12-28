@@ -79,7 +79,8 @@ class LanguageTests(unittest.TestCase):
         root.withdraw()
         self.addCleanup(root.destroy)
         with TemporaryDirectory() as folder, patch.object(t, 'LANG_FILE', Path(folder)/'language.txt'), patch.object(t, 'LANG', 'ru'):
-            app = t.App(root)
+            with patch.object(t, 'windows_ui_language_id', return_value=0x0419):
+                app = t.App(root)
             self.assertEqual(app.language.get(), 'Русский')
             app.notes = {'1': 'Привет, world!', '2': 'Hello'}
             app.state = {'1': '✓'}
@@ -103,3 +104,21 @@ class LanguageTests(unittest.TestCase):
         path = Path(folder)/'invalid.json'
         path.write_text('{}')
         return path
+
+    def test_first_run_and_saved_language(self):
+        import transfer as t
+        from unittest.mock import patch
+        with TemporaryDirectory() as folder, patch.object(t, 'LANG_FILE', Path(folder)/'language.txt'):
+            for code, expected in [(0x0419,'ru'), (0x0819,'ru'), (0x0409,'en'),
+                                   (0x0411,'en'), (0x0422,'en'), (0,'en'), (None,'en')]:
+                with self.subTest(code=code), patch.object(t, 'windows_ui_language_id', return_value=code):
+                    t.LANG_FILE.unlink(missing_ok=True)
+                    self.assertEqual(t.read_language(), expected)
+                    self.assertEqual(t.LANG_FILE.read_text(), expected)
+                with patch.object(t, 'windows_ui_language_id', side_effect=AssertionError):
+                    self.assertEqual(t.read_language(), expected)
+                    t.save_language('en' if expected=='ru' else 'ru')
+                    self.assertNotEqual(t.read_language(), expected)
+            t.LANG_FILE.write_text('invalid')
+            with patch.object(t, 'windows_ui_language_id', side_effect=OSError):
+                self.assertEqual(t.read_language(), 'en')

@@ -1,4 +1,4 @@
-import tkinter as tk
+﻿import tkinter as tk
 from tkinter import ttk, filedialog
 import json, os, re, sys, subprocess, shutil, time, shlex, threading, queue
 from html import unescape
@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 PKG='com.samsung.android.app.notes'
 HOME=Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent
 
-VERSION = '0.1.2'
+VERSION = '0.1.3'
 LANG_FILE = Path(os.getenv('LOCALAPPDATA') or Path.home()) / 'MiTransfer' / 'language.txt'
 LANGUAGES = {'ru': 'Русский', 'en': 'English'}
 LANG = 'ru'
@@ -84,6 +84,25 @@ def tr(key):
     return MESSAGES[key][LANG == 'en']
 
 
+def windows_ui_language_id():
+    import ctypes
+    return ctypes.windll.kernel32.GetUserDefaultUILanguage()
+
+
+def default_language():
+    try:
+        # Windows LANGID uses the low 10 bits for the primary language.
+        primary = windows_ui_language_id() & 0x03ff
+    except (AttributeError, OSError, TypeError):
+        return 'en'
+    return 'ru' if primary == 0x19 else 'en'
+
+
+def save_language(lang):
+    LANG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    LANG_FILE.write_text(lang, encoding='utf8')
+
+
 def read_language():
     try:
         lang = LANG_FILE.read_text(encoding='utf8').strip()
@@ -91,7 +110,12 @@ def read_language():
             return lang
     except (OSError, UnicodeError):
         pass
-    return 'ru'
+    lang = default_language()
+    try:
+        save_language(lang)
+    except OSError:
+        pass  # A read-only profile can still use the detected language.
+    return lang
 
 
 # Match only known tags. Unknown angle-bracket text stays in the source slices.
@@ -326,8 +350,7 @@ class App:
         LANG = list(LANGUAGES)[self.language.current()]
         self.translate()
         try:
-            LANG_FILE.parent.mkdir(parents=True,exist_ok=True)
-            LANG_FILE.write_text(LANG,encoding='utf8')
+            save_language(LANG)
         except OSError:
             self.dialog('MiTransfer', tr('pref'))
 

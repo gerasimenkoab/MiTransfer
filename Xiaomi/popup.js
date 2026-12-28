@@ -11,15 +11,15 @@
   const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
   const ready = /^https:\/\/([a-z0-9-]+\.)*i\.mi\.com\//i.test(tab?.url || "");
   const settings = await chrome.storage.local.get("lang");
-  language.value = settings.lang === "en" ? "en" : "ru";
+  const saved = settings.lang === "ru" || settings.lang === "en";
+  language.value = saved ? settings.lang :
+    (/^ru(?:[-_]|$)/i.test(chrome.i18n.getUILanguage()) ? "ru" : "en");
   function display(index = 0) {
     document.documentElement.lang = language.value;
     const labels = messages[language.value];
     info.textContent = labels[index];
     run.textContent = labels[ready ? 1 : 2];
   }
-  display();
-  language.disabled = run.disabled = false;
   language.onchange = async () => {
     display();
     language.disabled = run.disabled = true;
@@ -27,6 +27,12 @@
     catch { display(4); }
     finally { language.disabled = run.disabled = false; }
   };
+  if (saved) {
+    display();
+    language.disabled = run.disabled = false;
+  } else {
+    await language.onchange();
+  }
   run.onclick = async () => {
     run.disabled = true;
     try {

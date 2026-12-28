@@ -1,8 +1,12 @@
 # MiTransfer 0.1.3
 
-[Русский](README.ru.md) · [English instructions](Instructions.en.txt) · [Windows download](https://github.com/gerasimenkoab/MiTransfer/releases/download/v0.1.3/MiTransfer.zip)
+[Русский](README.ru.md) · [English instructions](Instructions.en.txt) · [Build from source](#run-and-build-from-source)
 
 MiTransfer copies text notes from Xiaomi Cloud to Samsung Notes over USB. This Windows preview targets the Xiaomi Mi 10 running MIUI Global 12.0.7 and the Galaxy S25. The app and extension each have a Russian / English selector at the top right.
+
+**Tested on Xiaomi Mi 10 → Samsung Galaxy S25.** All 250 text notes transferred successfully in a real-world test.
+
+> **Other phone models have not been tested. Use MiTransfer on other devices at your own risk.** Back up your notes and try one note before transferring the rest.
 
 1. Load the Xiaomi folder as an unpacked Chrome or Edge extension. Open Notes in [Xiaomi Cloud](https://i.mi.com/) and open the extension. Click **Export JSON**.
 2. Compare the export count with your phone. Keep the unencrypted JSON backup outside the repository.
@@ -19,7 +23,7 @@ The converter preserves email addresses in angle brackets, comparisons and blank
 
 ## Limitations
 
-Tests use synthetic data, including a 300-note import. This version has not been verified against a live Xiaomi Cloud account or a Galaxy S25. The cloud interface and Samsung Notes screens may change. Returning to the list does not prove that the full text was saved. Keep the originals until you finish checking the transfer.
+The cloud interface and Samsung Notes screens may change. Returning to the list does not prove that the full text was saved. Keep the originals until you finish checking the transfer.
 
 ## Run and build from source
 
@@ -37,4 +41,4 @@ To build on Windows, install PyInstaller 6.22.3 in a separate Python environment
 python -m PyInstaller --onefile --windowed --name MiTransfer transfer.py
 ~~~
 
-The executable appears in dist. The release archive also includes the Xiaomi extension, transfer.py and documentation in English and Russian.
+The executable appears in `dist`. The browser extension is in the `Xiaomi` folder.
